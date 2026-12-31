@@ -1,0 +1,12 @@
+refs/
+.env
+.env.*
+!.env.example
+engine/user_data/config.json
+engine/user_data/data/
+engine/user_data/logs/
+engine/user_data/backtest_results/
+engine/user_data/tradesv3*.sqlite*
+collector/node_modules/
+collector/dist/
+collector/prisma/*.db
