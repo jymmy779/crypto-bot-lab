@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SourceKind {
+  RSS_EN
+  FEAR_GREED
+}
+
+enum RawItemStatus {
+  active
+  updated
+  removed
+}
+
+enum CollectorRunStatus {
+  running
+  success
+  failed
+}
+
+model Source {
+  id                 String           @id @default(cuid())
+  code               String           @unique
+  name               String
+  kind               SourceKind
+  enabled            Boolean          @default(true)
+  lastFetchAtUtc     DateTime?        @db.Timestamptz(3)
+  checkpointJson     Json?
+  createdAtUtc       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAtUtc       DateTime         @updatedAt @db.Timestamptz(3)
+  rawItems           RawItem[]
+  collectorRuns      CollectorRun[]
+}
+
+model RawItem {
+  id                 String              @id @default(cuid())
+  sourceId           String
+  externalId         String
+  contentHash        String
+  url                String
+  title              String
+  rawText            String              @db.Text
+  language           String              @default("en")
+  publishedAtUtc     DateTime?           @db.Timestamptz(3)
+  ingestedAtUtc      DateTime            @db.Timestamptz(3)
+  availableAtUtc     DateTime            @db.Timestamptz(3)
+  status             RawItemStatus       @default(active)
+  createdAtUtc       DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAtUtc       DateTime            @updatedAt @db.Timestamptz(3)
+  source             Source              @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  revisions          RawItemRevision[]
+
+  @@unique([sourceId, externalId])
+  @@index([contentHash])
+  @@index([availableAtUtc])
+}
+
+model RawItemRevision {
+  id                 String    @id @default(cuid())
+  rawItemId          String
+  contentHash        String
+  url                String
+  title              String
+  rawText            String    @db.Text
+  language           String
+  publishedAtUtc     DateTime? @db.Timestamptz(3)
+  revisionAtUtc      DateTime  @default(now()) @db.Timestamptz(3)
+  rawItem            RawItem   @relation(fields: [rawItemId], references: [id], onDelete: Cascade)
+
+  @@index([rawItemId, revisionAtUtc])
+}
+
+model FearGreedSnapshot {
+  id                 String   @id @default(cuid())
+  sourceCode         String
+  value              Int
+  classification     String?
+  observedAtUtc      DateTime @db.Timestamptz(3)
+  ingestedAtUtc      DateTime @db.Timestamptz(3)
+
+  @@unique([sourceCode, observedAtUtc])
+  @@index([observedAtUtc])
+}
+
+model CollectorRun {
+  id                 String             @id @default(cuid())
+  sourceId           String
+  startedAtUtc       DateTime           @db.Timestamptz(3)
+  finishedAtUtc      DateTime?          @db.Timestamptz(3)
+  status             CollectorRunStatus @default(running)
+  fetchedCount       Int                @default(0)
+  insertedCount      Int                @default(0)
+  errorMessage       String?            @db.Text
+  source             Source             @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@index([sourceId, startedAtUtc])
+}
